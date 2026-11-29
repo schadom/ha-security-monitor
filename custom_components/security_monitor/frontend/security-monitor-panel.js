@@ -174,7 +174,7 @@ const TRANSLATIONS = /* translations:start */ {
       "one": "{count} unused long-lived token",
       "other": "{count} unused long-lived tokens"
     },
-    "finding.stale_tokens.detail": "Long-lived tokens not used in 90 days. Revoke the ones you don't need.",
+    "finding.stale_tokens.detail": "Not used in 90 days: {names}. Revoke the ones you don't need under the user's profile → Security.",
     "finding.ip_ban_disabled.title": "IP banning is off",
     "finding.ip_ban_disabled.detail": "Set http: ip_ban_enabled: true and login_attempts_threshold.",
     "finding.external_http.title": "External URL is plain HTTP",
@@ -368,7 +368,7 @@ const TRANSLATIONS = /* translations:start */ {
       "one": "{count} ungenutztes langlebiges Zugriffstoken",
       "other": "{count} ungenutzte langlebige Zugriffstoken"
     },
-    "finding.stale_tokens.detail": "Langlebige Zugriffstoken, die seit 90 Tagen nicht verwendet wurden. Widerrufe die, die du nicht brauchst.",
+    "finding.stale_tokens.detail": "Seit 90 Tagen nicht verwendet: {names}. Widerrufe die, die du nicht brauchst, im Profil des Benutzers → Sicherheit.",
     "finding.ip_ban_disabled.title": "IP-Sperre ist aus",
     "finding.ip_ban_disabled.detail": "Setze im Abschnitt http: ip_ban_enabled: true und login_attempts_threshold.",
     "finding.external_http.title": "Externe URL verwendet einfaches HTTP",

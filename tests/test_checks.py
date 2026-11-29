@@ -201,7 +201,13 @@ async def test_dismissed_findings_leave_repairs(hass: HomeAssistant, hass_ws_cli
     assert issues.async_get_issue(DOMAIN, "stale_tokens")
 
     client = await hass_ws_client(hass)
-    await client.send_json({"id": 1, "type": "security_monitor/dismiss_finding", "finding_id": "stale_tokens"})
+    # The finding names the token, so people know which one to revoke
+    await client.send_json({"id": 10, "type": "security_monitor/overview"})
+    stale = next(f for f in (await client.receive_json())["result"]["findings"] if f["id"] == "stale_tokens")
+    assert stale["params"]["names"] == f"{token.client_name} (old)"
+    assert token.client_name in stale["detail"]
+
+    await client.send_json({"id": 11, "type": "security_monitor/dismiss_finding", "finding_id": "stale_tokens"})
     assert (await client.receive_json())["success"]
     assert issues.async_get_issue(DOMAIN, "stale_tokens") is None
 
@@ -209,7 +215,7 @@ async def test_dismissed_findings_leave_repairs(hass: HomeAssistant, hass_ws_cli
     removed = hass.auth.async_remove_refresh_token(token)
     if removed is not None:  # a coroutine on older Home Assistant versions
         await removed
-    await client.send_json({"id": 2, "type": "security_monitor/overview"})
+    await client.send_json({"id": 12, "type": "security_monitor/overview"})
     assert (await client.receive_json())["success"]
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     assert "stale_tokens" not in entry.runtime_data.dismissed
@@ -241,3 +247,12 @@ async def test_mfa_support_without_support_mfa_property(hass: HomeAssistant, mon
     monkeypatch.setattr(hass.auth, "get_auth_provider", boom)
     assert monitor._supports_mfa(password)
     assert not monitor._supports_mfa(trusted)
+
+
+def test_token_names_follow_the_count():
+    stale = {"id": "stale_tokens", "dismissible": True, "params": {"count": 2, "names": "a (x), b (x)"}}
+    dismissed = {"stale_tokens": {"params": dict(stale["params"])}}
+    # One revoked: still dismissed although the names changed
+    assert is_dismissed({**stale, "params": {"count": 1, "names": "a (x)"}}, dismissed)
+    # One more: shows again
+    assert not is_dismissed({**stale, "params": {"count": 3, "names": "a (x), b (x), c (x)"}}, dismissed)

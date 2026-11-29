@@ -76,13 +76,17 @@ def is_dismissed(finding: dict[str, Any], dismissed: dict[str, dict[str, Any]]) 
     """A dismissal covers the finding as it was when dismissed.
 
     It lapses when the finding changes: another user name, or a higher count
-    (e.g. one more stale token or custom integration than before).
+    (e.g. one more stale token or custom integration than before). Lists that
+    only explain the count (`names`) follow the count: revoking one of two
+    stale tokens keeps the dismissal.
     """
     entry = dismissed.get(finding["id"])
     if entry is None or not finding["dismissible"]:
         return False
     before = entry.get("params", {})
     for name, value in finding["params"].items():
+        if name == "names":
+            continue
         if name == "count":
             if value > before.get("count", value - 1):
                 return False
@@ -120,10 +124,13 @@ async def async_run_checks(hass: HomeAssistant, auth: dict[str, Any]) -> list[di
 
     stale = [t for t in auth["tokens"] if t["stale"]]
     if stale:
+        # Name them, so people know which one to revoke without opening the Tokens tab
+        names = ", ".join(sorted({f"{t['client_name']} ({t['user']})" for t in stale}))
         findings.append(
             _finding("stale_tokens", "medium", f"{len(stale)} unused long-lived token(s)",
-                     "Long-lived tokens not used in 90 days. Revoke the ones you don't need.",
-                     "stale_tokens", {"count": len(stale)})
+                     f"Not used in 90 days: {names}. Revoke the ones you don't need "
+                     "under the user's profile → Security.",
+                     "stale_tokens", {"count": len(stale), "names": names})
         )
 
     if _ip_ban_enabled(hass) is False:

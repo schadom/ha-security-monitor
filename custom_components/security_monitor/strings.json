@@ -25,6 +25,20 @@
     }
   },
   "entity": {
+    "event": {
+      "security_event": {
+        "name": "Security event",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed_login": "Failed login",
+              "ip_banned": "IP banned",
+              "new_sign_in": "New sign-in"
+            }
+          }
+        }
+      }
+    },
     "sensor": {
       "outbound_connections": { "name": "Outbound connections" },
       "failed_logins_24h": { "name": "Failed logins (24h)" }

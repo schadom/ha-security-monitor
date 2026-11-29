@@ -17,7 +17,7 @@ with a security score and concrete findings.
 
 | Area | Source | Details |
 | --- | --- | --- |
-| Access log | HA's login and ban handling | Failed logins, IP bans and token use, with source IP and user |
+| Access log | HA's login and ban handling | Failed logins, IP bans, new sign-ins and token use, with source IP and user |
 | Failed logins chart | Access log | Failed logins per hour for the last 24 hours, peak hour and top source IP |
 | Tokens | HA's auth system | Every session and long-lived token, last use and last IP; long-lived tokens unused for 90 days are marked stale |
 | Connections | Socket scan + HTTP tracing | Open connections to internet hosts and a 24-hour history with first and last seen, labelled with the integration that made them |
@@ -75,6 +75,33 @@ for use in automations:
 - `sensor.security_monitor_failed_logins_24h`: failed logins in the last 24 hours
 - `sensor.security_monitor_outbound_connections`: connections to internet hosts
   open right now. The attribute `top_destinations` lists the busiest hosts.
+- `event.security_monitor_security_event`: fires on every failed login
+  (`failed_login`), IP ban (`ip_banned`) and sign-in on a new browser or app, or
+  new long-lived token (`new_sign_in`). The attributes `user`, `ip` and `detail`
+  say who and from where.
+
+New sign-ins also appear in the access log. To get a notification on your phone
+for a new sign-in, create an automation with the trigger **Entity → Security
+event** and a condition on the event type, or in YAML:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.security_monitor_security_event
+conditions:
+  - condition: state
+    entity_id: event.security_monitor_security_event
+    attribute: event_type
+    state: new_sign_in
+actions:
+  - action: notify.notify
+    data:
+      title: New sign-in to Home Assistant
+      message: >-
+        {{ state_attr('event.security_monitor_security_event', 'user') }} signed in from
+        {{ state_attr('event.security_monitor_security_event', 'ip') }}
+        ({{ state_attr('event.security_monitor_security_event', 'detail') }})
+```
 
 ## Removal
 

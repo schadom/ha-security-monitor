@@ -25,6 +25,20 @@
     }
   },
   "entity": {
+    "event": {
+      "security_event": {
+        "name": "Sicherheitsereignis",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "failed_login": "Fehlgeschlagene Anmeldung",
+              "ip_banned": "IP gesperrt",
+              "new_sign_in": "Neue Anmeldung"
+            }
+          }
+        }
+      }
+    },
     "sensor": {
       "outbound_connections": { "name": "Ausgehende Verbindungen" },
       "failed_logins_24h": { "name": "Fehlgeschlagene Anmeldungen (24 h)" }

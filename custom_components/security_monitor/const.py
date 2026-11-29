@@ -39,3 +39,5 @@ WS_RESTORE_FINDING: Final = f"{DOMAIN}/restore_finding"
 
 # Dispatcher signal fired whenever new auth events or scan results arrive
 SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
+# Dispatcher signal with one new access-log entry, for the event entity
+SIGNAL_AUTH_EVENT: Final = f"{DOMAIN}_auth_event"

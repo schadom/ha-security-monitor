@@ -91,6 +91,7 @@ const TRANSLATIONS = /* translations:start */ {
     "kind.failed_login": "Failed login",
     "kind.banned": "IP banned",
     "kind.token_used": "Token used",
+    "kind.new_sign_in": "New sign-in",
     "access.empty": "No access events recorded yet.",
     "detail.invalid_login": "Invalid login",
     "detail.invalid_login_path": "Invalid login · {path}",
@@ -285,6 +286,7 @@ const TRANSLATIONS = /* translations:start */ {
     "kind.failed_login": "Fehlgeschlagene Anmeldung",
     "kind.banned": "IP gesperrt",
     "kind.token_used": "Token verwendet",
+    "kind.new_sign_in": "Neue Anmeldung",
     "access.empty": "Noch keine Zugriffsereignisse aufgezeichnet.",
     "detail.invalid_login": "Ungültige Anmeldung",
     "detail.invalid_login_path": "Ungültige Anmeldung · {path}",
@@ -480,7 +482,7 @@ const prettyDetail = (e) => {
     return path ? t("detail.invalid_login_path", { path }) : t("detail.invalid_login");
   }
   if (e.kind === "banned") return t("detail.banned");
-  if (e.kind === "token_used") {
+  if (e.kind === "token_used" || e.kind === "new_sign_in") {
     const m = /^(.*) \(([a-z_]+)\)$/.exec(e.detail);
     return m ? prettyClient(m[1], m[2]) : e.detail;
   }
@@ -1108,6 +1110,7 @@ class SecurityMonitorPanel extends HTMLElement {
         .chip.failed_login, .chip.banned { background:color-mix(in srgb, ${C.high} 18%, transparent); color:${C.high}; }
         .chip.banned { background:color-mix(in srgb, ${C.high} 30%, transparent); }
         .chip.token_used { background:color-mix(in srgb, ${C.low} 16%, transparent); color:${C.low}; }
+        .chip.new_sign_in { background:color-mix(in srgb, ${C.medium} 18%, transparent); color:${C.medium}; }
         .chip.new { background:color-mix(in srgb, ${C.medium} 18%, transparent); color:${C.medium}; }
         .finding { display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--divider-color); }
         .sev { flex:none; height:fit-content; padding:2px 7px; border-radius:5px; font-size:11px; font-weight:700; text-transform:uppercase; color:#111; }

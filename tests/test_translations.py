@@ -81,7 +81,7 @@ def test_every_finding_has_panel_texts():
     for key in FINDING_KEYS:
         for part in ("title", "detail"):
             assert f"finding.{key}.{part}" in translations["en"], f"finding.{key}.{part} missing"
-    for kind in ("failed_login", "banned", "token_used"):
+    for kind in ("failed_login", "banned", "token_used", "new_sign_in"):
         assert f"kind.{kind}" in translations["en"]
     for severity in ("high", "medium", "low"):
         assert f"sev.{severity}" in translations["en"]

@@ -39,7 +39,7 @@ from .connection_tracer import ConnectionTracer
 from .repairs import async_check_issues
 from .storage import HistoryStore
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.EVENT, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 

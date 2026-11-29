@@ -21,7 +21,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from .const import AUTH_EVENT_BUFFER, BAN_LOGGER, SIGNAL_UPDATED, STALE_TOKEN_DAYS
+from .const import AUTH_EVENT_BUFFER, BAN_LOGGER, SIGNAL_AUTH_EVENT, SIGNAL_UPDATED, STALE_TOKEN_DAYS
 
 # HA logs either:
 #   "Login attempt or request with invalid authentication from <host> (<ip>). Requested URL: '...'. (<user agent>)"
@@ -40,7 +40,7 @@ class AuthEvent:
     """One entry in the access log."""
 
     timestamp: str
-    kind: str  # "failed_login" | "banned" | "token_used"
+    kind: str  # "failed_login" | "banned" | "token_used" | "new_sign_in"
     ip: str | None
     user: str | None
     detail: str
@@ -86,6 +86,8 @@ class AuthMonitor:
                 continue  # stored by an incompatible version
         self._handler = _BanLogHandler(self)
         self._seen_token_use: dict[str, str] = {}
+        # Token IDs that existed at start or were already reported as a new sign-in
+        self._known_tokens: set[str] | None = None
 
     async def async_start(self) -> None:
         ban_logger = logging.getLogger(BAN_LOGGER)
@@ -95,8 +97,10 @@ class AuthMonitor:
             ban_logger.setLevel(logging.WARNING)
             _LOGGER.info("Set %s to WARNING so failed logins can be recorded", BAN_LOGGER)
         ban_logger.addHandler(self._handler)
-        # Seed "last used" so we only log *new* token usage from here on
-        for token in await self._all_tokens():
+        # Seed "last used" and the known tokens so we only log *new* ones from here on
+        tokens = await self._all_tokens()
+        self._known_tokens = {token["id"] for token in tokens}
+        for token in tokens:
             if token["last_used_at"]:
                 self._seen_token_use[token["id"]] = token["last_used_at"]
 
@@ -110,6 +114,8 @@ class AuthMonitor:
     @callback
     def add_event(self, event: AuthEvent) -> None:
         self.events.appendleft(event)
+        if event.kind != "token_used":  # too frequent to be useful as a trigger
+            async_dispatcher_send(self.hass, SIGNAL_AUTH_EVENT, event)
         async_dispatcher_send(self.hass, SIGNAL_UPDATED)
 
     # ------------------------------------------------------------------ tokens
@@ -136,9 +142,28 @@ class AuthMonitor:
         return tokens
 
     async def async_poll_token_usage(self) -> None:
-        """Turn changes in token last_used_at into 'token_used' log entries."""
+        """Log new tokens as 'new_sign_in' and changes in last_used_at as 'token_used'.
+
+        Every sign-in on a new browser or app, and every new long-lived token,
+        creates a refresh token. HA has no event for that, so compare the token
+        IDs with the ones we already know.
+        """
         for token in await self._all_tokens():
             last = token["last_used_at"]
+            if self._known_tokens is not None and token["id"] not in self._known_tokens:
+                self._known_tokens.add(token["id"])
+                if last:  # the sign-in itself is the first use
+                    self._seen_token_use[token["id"]] = last
+                self.add_event(
+                    AuthEvent(
+                        timestamp=token["created_at"],
+                        kind="new_sign_in",
+                        ip=token["last_used_ip"],
+                        user=token["user"],
+                        detail=f"{token['client_name']} ({token['type']})",
+                    )
+                )
+                continue
             if last and self._seen_token_use.get(token["id"]) != last:
                 self._seen_token_use[token["id"]] = last
                 self.add_event(

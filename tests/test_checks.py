@@ -241,3 +241,66 @@ async def test_mfa_support_without_support_mfa_property(hass: HomeAssistant, mon
     monkeypatch.setattr(hass.auth, "get_auth_provider", boom)
     assert monitor._supports_mfa(password)
     assert not monitor._supports_mfa(trusted)
+
+
+# ---------------------------------------------------------------- reverse proxy
+
+from ipaddress import ip_network  # noqa: E402
+
+from custom_components.security_monitor.checks import proxy_findings  # noqa: E402
+
+
+def _ids(trusted, events=()):
+    found = proxy_findings([ip_network(n) for n in trusted], {"events": list(events)})
+    assert all(f["key"] in FINDING_KEYS for f in found)
+    return {f["id"]: f for f in found}
+
+
+def test_no_proxy_no_findings():
+    assert _ids([]) == {}
+
+
+def test_narrow_proxy_is_fine():
+    # The cloudflared or NGINX add-on, or one LXC/VM on the LAN
+    assert _ids(["172.30.33.0/24"]) == {}
+    assert _ids(["192.168.178.105/32", "::1/128"]) == {}
+
+
+def test_trusting_everyone_is_high():
+    found = _ids(["0.0.0.0/0"])
+    assert found["proxy_trusts_everyone"]["severity"] == "high"
+    assert "proxy_trusts_internet" not in found
+
+
+@pytest.mark.parametrize(
+    ("nets", "severity"),
+    [(["10.0.0.0/8"], "low"), (["172.16.0.0/12"], "low"), (["8.8.8.0/24"], "medium"), (["100.64.0.0/10"], "low"),
+     (["fd00::/8"], "low")],
+)
+def test_wide_ranges(nets, severity):
+    found = _ids(nets)
+    assert found["proxy_trusts_internet"]["severity"] == severity
+    assert found["proxy_trusts_internet"]["params"] == {"networks": nets[0]}
+
+
+def test_failed_logins_from_the_proxy():
+    events = [
+        {"kind": "failed_login", "ip": "172.30.33.4"},
+        {"kind": "banned", "ip": "172.30.33.4"},
+        {"kind": "failed_login", "ip": "203.0.113.47"},   # real visitor IP: fine
+        {"kind": "token_used", "ip": "172.30.33.5"},      # not a failed login
+        {"kind": "failed_login", "ip": None},
+    ]
+    found = _ids(["172.30.33.0/24"], events)
+    assert found["proxy_ip_logged"]["params"] == {"ips": "172.30.33.4"}
+    assert found["proxy_ip_logged"]["severity"] == "medium"
+
+
+async def test_checks_read_trusted_proxies_from_http(hass: HomeAssistant):
+    assert await async_setup_component(
+        hass, "http", {"http": {"use_x_forwarded_for": True, "trusted_proxies": ["0.0.0.0/0"]}}
+    )
+    from custom_components.security_monitor.checks import async_run_checks
+
+    auth = {"users": [], "tokens": [], "failed_logins_24h": 0, "events": []}
+    assert "proxy_trusts_everyone" in {f["id"] for f in await async_run_checks(hass, auth)}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -20,7 +21,13 @@ FINDING_KEYS = frozenset({
     "external_http",
     "login_burst",
     "custom_components",
+    "proxy_trusts_everyone",
+    "proxy_trusts_internet",
+    "proxy_ip_logged",
 })
+
+# Trusting a private network wider than this lets every device in it fake its IP
+_WIDE_PRIVATE_PREFIX = {4: 16, 6: 48}
 
 
 def _finding(
@@ -111,6 +118,75 @@ def _ip_ban_enabled(hass: HomeAssistant) -> bool | None:
         return None
 
 
+def _trusted_proxies(hass: HomeAssistant) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+    """The `http: trusted_proxies` networks, or [] if none (or the API moved)."""
+    try:
+        return list(hass.http.trusted_proxies or [])
+    except AttributeError:
+        return []
+
+
+def _is_public(net: ipaddress.IPv4Network | ipaddress.IPv6Network) -> bool:
+    """Whether a network contains addresses on the internet."""
+    return net.is_global or net.network_address.is_global
+
+
+def proxy_findings(
+    trusted: list[ipaddress.IPv4Network | ipaddress.IPv6Network], auth: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Reverse proxy setup (Cloudflare Tunnel, NGINX, Traefik…) that undermines IP bans.
+
+    Home Assistant takes the client IP from the X-Forwarded-For header only when
+    the request comes from a trusted proxy. Trust too much, and anyone can send a
+    fake IP. Proxy without the header, and every visitor gets the proxy's IP, so a
+    ban would lock everybody out.
+    """
+    findings: list[dict[str, Any]] = []
+    if not trusted:
+        return findings
+
+    nets = ", ".join(str(n) for n in trusted)
+    if any(n.prefixlen == 0 for n in trusted):
+        findings.append(
+            _finding("proxy_trusts_everyone", "high", "Every address is a trusted proxy",
+                     "http: trusted_proxies contains 0.0.0.0/0 or ::/0, so anyone can fake their IP "
+                     "and IP bans don't stop them. List only your proxy's address.",
+                     "proxy_trusts_everyone", {"networks": nets})
+        )
+    else:
+        wide = [n for n in trusted
+                if _is_public(n) or n.prefixlen < _WIDE_PRIVATE_PREFIX[n.version]]
+        if wide:
+            names = ", ".join(str(n) for n in wide)
+            findings.append(
+                _finding("proxy_trusts_internet", "medium" if any(map(_is_public, wide)) else "low",
+                         f"Wide trusted proxy range: {names}",
+                         "Every device in it can fake its IP towards Home Assistant. "
+                         "Narrow http: trusted_proxies down to your proxy's address.",
+                         "proxy_trusts_internet", {"networks": names})
+            )
+
+    # Logins and failed logins that carry a proxy's IP instead of the visitor's
+    def from_proxy(ip: str | None) -> bool:
+        try:
+            addr = ipaddress.ip_address(ip or "")
+        except ValueError:
+            return False
+        return any(addr in n for n in trusted)
+
+    seen = sorted({e["ip"] for e in auth.get("events", [])
+                   if e["kind"] in ("failed_login", "banned") and from_proxy(e["ip"])})
+    if seen:
+        findings.append(
+            _finding("proxy_ip_logged", "medium", f"Failed logins come from your proxy ({', '.join(seen)})",
+                     "Home Assistant sees the proxy instead of the visitor, so a ban would lock "
+                     "everyone out. Make the proxy send X-Forwarded-For and set "
+                     "http: use_x_forwarded_for: true.",
+                     "proxy_ip_logged", {"ips": ", ".join(seen)})
+        )
+    return findings
+
+
 async def async_run_checks(hass: HomeAssistant, auth: dict[str, Any]) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
 
@@ -147,6 +223,8 @@ async def async_run_checks(hass: HomeAssistant, auth: dict[str, Any]) -> list[di
                      "login_burst", {"count": auth["failed_logins_24h"]},
                      dismissible=False)  # clears by itself; a dismissal would hide future bursts
         )
+
+    findings.extend(proxy_findings(_trusted_proxies(hass), auth))
 
     custom = await async_get_custom_components(hass)
     if custom:

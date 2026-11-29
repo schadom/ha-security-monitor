@@ -69,10 +69,15 @@ deletes its history.
 
 ### Entities
 
-The integration adds a **Security Monitor** service device with two sensors
-for use in automations:
+The integration adds a **Security Monitor** service device with these sensors
+for use in automations and dashboards:
 
+- `sensor.security_monitor_security_score`: the panel's security score (0-100).
+  Dismissed findings don't count. The attributes `open_findings` and `findings`
+  (id, severity and title of each) say what lowered it.
 - `sensor.security_monitor_failed_logins_24h`: failed logins in the last 24 hours
+- `sensor.security_monitor_banned_ips_24h`: IP addresses Home Assistant banned in
+  the last 24 hours
 - `sensor.security_monitor_outbound_connections`: connections to internet hosts
   open right now. The attribute `top_destinations` lists the busiest hosts.
 

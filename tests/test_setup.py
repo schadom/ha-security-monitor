@@ -34,8 +34,10 @@ async def test_full_flow(hass: HomeAssistant, hass_ws_client, hass_client, hass_
     states = sorted(s.entity_id for s in hass.states.async_all("sensor"))
     print("sensors:", states)
     assert states == [
+        "sensor.security_monitor_banned_ips_24h",
         "sensor.security_monitor_failed_logins_24h",
         "sensor.security_monitor_outbound_connections",
+        "sensor.security_monitor_security_score",
     ]
 
     # Panel JS is served
@@ -76,6 +78,12 @@ async def test_full_flow(hass: HomeAssistant, hass_ws_client, hass_client, hass_
     ]
     assert all("curl" not in e["detail"] and "Mozilla" not in e["detail"] for e in ev)
     assert hass.states.get("sensor.security_monitor_failed_logins_24h").state == "2"
+    assert hass.states.get("sensor.security_monitor_banned_ips_24h").state == "1"
+    # The score sensor shows the panel's score and lists what lowered it
+    score = hass.states.get("sensor.security_monitor_security_score")
+    assert score.state == str(res["score"])
+    assert score.attributes["open_findings"] == len(res["findings"])
+    assert {f["id"] for f in score.attributes["findings"]} == {f["id"] for f in res["findings"]}
 
     # Run checks
     await client.send_json({"id": 2, "type": "security_monitor/run_checks"})

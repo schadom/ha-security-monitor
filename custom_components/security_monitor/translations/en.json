@@ -27,7 +27,9 @@
   "entity": {
     "sensor": {
       "outbound_connections": { "name": "Outbound connections" },
-      "failed_logins_24h": { "name": "Failed logins (24h)" }
+      "failed_logins_24h": { "name": "Failed logins (24h)" },
+      "banned_ips_24h": { "name": "Banned IPs (24h)" },
+      "security_score": { "name": "Security score" }
     }
   },
   "issues": {

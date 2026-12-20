@@ -1,0 +1,51 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Security Monitor",
+        "description": "Añade a la barra lateral un panel de Security Monitor (solo para administradores) que muestra los registros de acceso, el estado y el uso de los tokens y las conexiones salientes."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Security Monitor ya está configurado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones avanzadas",
+        "description": "**Nombres de host exactos para las solicitudes HTTP** muestra el nombre de host real de cada solicitud que pasa por el cliente HTTP de Home Assistant. Sin esta opción, la lista de Conexiones muestra nombres obtenidos de consultas DNS o de DNS inverso y, a veces, solo una dirección IP.\n\n⚠️ **Aviso:** esta opción sustituye métodos privados de la biblioteca aiohttp para **todas las integraciones**, no solo para esta. Una futura actualización de Home Assistant que modifique aiohttp podría romper entonces las solicitudes HTTP de todas las integraciones. Actívala solo si aceptas ese riesgo y desactívala primero si alguna integración deja de funcionar tras una actualización.",
+        "data": {
+          "aiohttp_hostnames": "Nombres de host exactos para las solicitudes HTTP (afecta a todas las integraciones)"
+        },
+        "data_description": {
+          "aiohttp_hostnames": "Desactivada de forma predeterminada. Al guardar, se recarga Security Monitor."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "outbound_connections": {
+        "name": "Conexiones salientes"
+      },
+      "failed_logins_24h": {
+        "name": "Inicios de sesión fallidos (24h)"
+      }
+    }
+  },
+  "issues": {
+    "ip_ban_disabled": {
+      "title": "El bloqueo de IP está desactivado",
+      "description": "Los inicios de sesión fallidos repetidos nunca se bloquean. Añade `ip_ban_enabled: true` y `login_attempts_threshold` a la sección `http:` de configuration.yaml."
+    },
+    "external_http": {
+      "title": "Acceso remoto sin HTTPS",
+      "description": "Tu URL externa usa HTTP simple, por lo que las contraseñas y los tokens viajan sin cifrar. Usa Home Assistant Cloud, un proxy inverso con TLS o configura `ssl_certificate`."
+    },
+    "stale_tokens": {
+      "title": "Tokens de acceso de larga duración sin usar",
+      "description": "Algunos tokens de acceso de larga duración no se han usado en 90 días. Revoca los que ya no necesites en tu perfil → Seguridad."
+    }
+  }
+}

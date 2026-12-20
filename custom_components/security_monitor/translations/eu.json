@@ -1,0 +1,51 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Security Monitor",
+        "description": "Alboko barran Security Monitor panel bat gehitzen du (administratzaileentzat soilik), eta sarbide-erregistroak, tokenen egoera eta erabilera eta irteerako konexioak erakusten ditu."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Security Monitor dagoeneko konfiguratuta dago."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Aukera aurreratuak",
+        "description": "**HTTP eskaeretarako ostalari-izen zehatzak** aukerak Home Assistant-en HTTP bezeroaren bidez egindako eskaera bakoitzaren benetako ostalari-izena erakusten du. Aukera hori gabe, Konexioak zerrendak DNS kontsultetatik edo alderantzizko DNStik lortutako izenak erakusten ditu, eta batzuetan IP helbide bat soilik.\n\n⚠️ **Abisua:** aukera honek aiohttp liburutegiaren metodo pribatuak ordezten ditu **integrazio guztietan**, ez honetan bakarrik. Home Assistant-en etorkizuneko eguneratze batek aiohttp aldatzen badu, integrazio guztien HTTP eskaerak hautsi ditzake. Aktibatu soilik arrisku hori onartzen baduzu, eta desaktibatu lehenik integrazioek eguneratze baten ondoren funtzionatzeari uzten badiote.",
+        "data": {
+          "aiohttp_hostnames": "HTTP eskaeretarako ostalari-izen zehatzak (integrazio guztiei eragiten die)"
+        },
+        "data_description": {
+          "aiohttp_hostnames": "Lehenespenez desaktibatuta. Gordetzean, Security Monitor birkargatu egiten da."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "outbound_connections": {
+        "name": "Irteerako konexioak"
+      },
+      "failed_logins_24h": {
+        "name": "Huts egindako saio-hasierak (24h)"
+      }
+    }
+  },
+  "issues": {
+    "ip_ban_disabled": {
+      "title": "IP blokeoa desaktibatuta dago",
+      "description": "Huts egindako saio-hasiera errepikatuak ez dira inoiz blokeatzen. Gehitu `ip_ban_enabled: true` eta `login_attempts_threshold` configuration.yaml fitxategiko `http:` atalean."
+    },
+    "external_http": {
+      "title": "Urruneko sarbidea HTTPSrik gabe",
+      "description": "Zure kanpoko URLak HTTP soila erabiltzen du; beraz, pasahitzak eta tokenak zifratu gabe bidaiatzen dute. Erabili Home Assistant Cloud, TLS duen alderantzizko proxy bat, edo konfiguratu `ssl_certificate`."
+    },
+    "stale_tokens": {
+      "title": "Erabili gabeko iraupen luzeko sarbide-tokenak",
+      "description": "Iraupen luzeko sarbide-token batzuk ez dira erabili azken 90 egunetan. Baliogabetu jada behar ez dituzunak zure profilean → Segurtasuna."
+    }
+  }
+}
